@@ -82,11 +82,59 @@
 
 <!-- 基礎・実装・発展1・発展2の順に進め、できたところまで書いて提出します。 -->
 
-- どこまで進んだか：基礎 / 実装 / 発展1 / 発展2
-- やったこと：
+- どこまで進んだか：基礎
+- やったこと： 手順のとおり基礎を実施
 - 基礎の記録（動作・公開範囲・構成・月額試算。実装・発展1・発展2 は下の欄に書きます）：
+  - 動作
+    1. モデルが選択される
+    2. LLMのサービスであるBedrockから応答が来る
+       1. 応答に使用されたトークンが返ってくる
+
+          ```txt
+          {"inputTokens": 8, "outputTokens": 512, "totalTokens": 520, "cacheReadInputTokenCount": 0, "cacheWriteInputTokenCount": 0}}
+          ```
+
+       2. 使用されたリソースが記録される
+  - 公開範囲
+    - URLを知らないとアクセスできない
+    - API利用
+      - URLは作成されているが、401でサーバーに拒否されている
+    - 他のメールアドレス
+      - 使用出来なかった
+    - ログインしないとチャット画面に進めない
+  - 構成
+    - CloudFront: aws_cloudfront_distribution.website
+      - react-build をアップロードした S3 バケットを配信する。
+      - S3 を直接公開せず、OAC を介して CloudFront だけが読み取れる。
+    - Cognito: aws_cognito_user_pool.chatbot、aws_cognito_user.allowed
+      - allowed_emails に登録したメールアドレスだけが利用できる。
+      - 自己サインアップは無効で、ブラウザから新規登録できない。
+    - API Gateway: aws_api_gateway_rest_api.chatbot、POST /chat
+      - Cognitoトークンのないリクエストは401/403で拒否される。
+    - Lambda: aws_lambda_function.chat
+      - リクエストと会話履歴を検証し、Bedrock を呼ぶ。
+      - モデルIDは環境変数 MODEL_ID に設定される。
+    - Bedrock: Amazon Nova Lite
+      - terraform output model_id の値をログと照合した。
+    - CloudWatch Logs:
+      - 使用モデル、応答、トークン数、実行時間を記録する。
+  - 月額試算
+    - 利用者100人 × 1日10回 × 20日 = 月20,000回と仮定
+    - 実測値は入力8トークン、出力512トークン
+    - Amazon Nova Liteの単価は入力$0.06、出力$0.24（1百万トークンあたり）
+    - 月間入力：20,000 × 8 = 160,000トークン
+    - 月間出力：20,000 × 512 = 10,240,000トークン
+    - 推論月額：0.16 × $0.06 + 10.24 × $0.24 = 約$2.47
+    - Lambda、API Gateway、CloudFront、S3、CloudWatch Logsの料金は含まず、無料利用枠も適用前の推論コスト
 - AI ツールを使った箇所と、自分で確かめた範囲：
+  - AI ツールを使用
+    - 構成についての調査と回答生成
+    - 月額試算の実施
+  - 自分で確かめた範囲
+    - AI ツールを使用していない作業すべて
 - 気づき・疑問：
+  - ログで見える範囲と見えない範囲があることが分かった。
+    - モデルの回答が返ってきているが、どのツールをどのように使ったかなどは分からない。
 
 ### 実装 の記録
 
